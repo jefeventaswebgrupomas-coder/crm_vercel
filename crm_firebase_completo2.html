@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrderFlow CRM — Simulador de Pedidos</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/orderflow.css">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="brand"><i>⚡</i> OrderFlow</div>
+  <button type="button" class="tab-btn active" data-tab="compra">🛒 Simulador</button>
+  <button type="button" class="tab-btn" data-tab="crm">📋 CRM <span class="crm-badge" id="crmBadge">0</span></button>
+  <div class="nav-end">
+    <span class="clock" id="clk">--:--:--</span>
+    <span class="nav-badge-firebase">🔵 Firebase</span>
+  </div>
+</nav>
+
+<div class="tab active" id="tab-compra">
+  <h2>Simulador de Compra</h2>
+  <p class="sub">Simula una orden del sistema. Al enviar, inicia un timer de 2h en el CRM. Al verificar productos cambia a 32h para entrega.</p>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--accent)"></span> Datos de la Orden</div>
+    <div class="row">
+      <div class="col" style="max-width:140px"><label>Folio (Auto)</label><input id="s_folio" readonly></div>
+      <div class="col" style="max-width:110px"><label>Ciudad</label>
+        <select id="s_ciudad"><option value="CTM">CTM</option><option value="CUN">CUN</option><option value="PLA">PLA</option><option value="CAR">CAR</option></select>
+      </div>
+      <div class="col" style="max-width:150px"><label>Cód. Vendedor</label><input id="s_vendedor" placeholder="Vacío = Web"></div>
+      <div class="col"><label>Nombre del Cliente</label><input id="s_cliente" placeholder="Nombre completo"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--blue)"></span> Productos</div>
+    <table class="pt" id="s_pt"><thead><tr><th>Producto</th><th style="width:65px">Cant.</th><th style="width:110px">Precio Unit.</th><th style="width:36px"></th></tr></thead>
+      <tbody><tr><td><input type="text" placeholder="Nombre del producto"></td><td><input type="number" min="1" value="1" class="js-recalc"></td><td><input type="number" min="0" step=".01" placeholder="0.00" class="js-recalc"></td><td><button type="button" class="rm js-rm-row" aria-label="Eliminar fila">✕</button></td></tr></tbody>
+    </table>
+    <button type="button" class="btn btn-outline btn-sm" style="margin-top:8px" id="btnAddProduct">+ Producto</button>
+    <div class="clearfix" style="margin-top:12px"><div class="total-box"><div class="l">Total sin IVA</div><div class="v" id="s_total">$0.00</div></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--warn)"></span> Método(s) de Pago</div>
+    <div class="row">
+      <div class="col"><label>Enganche (opcional)</label><input type="number" id="s_enganche" placeholder="0.00" min="0" step=".01"></div>
+      <div class="col"><label>Saldo restante</label><input id="s_saldo" class="saldo-readonly" readonly></div>
+    </div>
+    <p style="font-size:10px;color:var(--t3);margin:12px 0 6px;">Si no seleccionas método para el saldo, se asigna automáticamente a <strong style="color:var(--purple)">Crédito Quality</strong>.</p>
+    <div class="row">
+      <div class="col"><label>Método para el Saldo</label>
+        <select id="s_metodo">
+          <option value="">— Sin seleccionar → Crédito Quality —</option>
+          <option value="tarjeta">💳 Tarjeta</option>
+          <option value="credito_quality">📋 Crédito Quality</option>
+          <option value="efectivo_casa">💵 Efectivo en Casa</option>
+          <option value="tarjeta_casa">💳 Tarjeta en Casa</option>
+        </select>
+      </div>
+    </div>
+    <div class="pay-summary" id="paySummary"></div>
+    <div id="cardAlert" style="display:none;background:var(--warn-dim);border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:10px 14px;margin-top:10px;font-size:11px;color:var(--warn);">
+      ⚠️ Más del 50% del total es con <strong>tarjeta</strong> — se requerirá verificación de terminación y titular en el CRM.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--purple)"></span> Almacén(es) Asignados</div>
+    <p style="font-size:11px;color:var(--t3);margin-bottom:10px;">El sistema asigna automáticamente los almacenes a cada producto.</p>
+    <div class="alm-g">
+      <label class="alm-l"><input type="checkbox" value="Siglo XXI"> Siglo XXI</label>
+      <label class="alm-l"><input type="checkbox" value="Lakin"> Lakin</label>
+      <label class="alm-l"><input type="checkbox" value="Plaza América"> Plaza América</label>
+      <label class="alm-l"><input type="checkbox" value="Palmira"> Palmira</label>
+      <label class="alm-l"><input type="checkbox" value="Villas del Sol"> Villas del Sol</label>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+    <button type="button" class="btn btn-outline" id="btnResetCompra">Limpiar</button>
+    <button type="button" class="btn btn-accent" id="btnEnviar">📤 Enviar Orden al CRM</button>
+  </div>
+</div>
+
+<div class="tab" id="tab-crm">
+  <h2>CRM — Gestión de Pedidos</h2>
+  <p class="sub">Timer de 2h desde que llega la orden. Al verificar todos los productos → cambia a timer de 32h para entrega.</p>
+  <div id="crmList"></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>

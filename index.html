@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OrderFlow CRM — Ventas</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/crm-ventas.css">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="brand"><i>QS</i> OrderFlow</div>
+  <button type="button" class="tab-btn active" data-tab="registro" onclick="go('registro')">⊕ Registro</button>
+  <button type="button" class="tab-btn" data-tab="crm" onclick="go('crm')">◉ Seguimiento <span class="crm-badge" id="crmBadge">0</span></button>
+  <button type="button" class="tab-btn" data-tab="letras" onclick="go('letras')">$ Letras <span class="crm-badge" id="letrasBadge">0</span></button>
+  <button type="button" class="tab-btn" data-tab="liberados" onclick="go('liberados')">📋 Liberados <span class="crm-badge" id="libBadge">0</span></button>
+  <button type="button" class="tab-btn" data-tab="productos" onclick="go('productos')">📦 Productos <span class="crm-badge" id="prodBadge">0</span></button>
+  <div class="right-nav">
+    <div class="search-nav"><span style="color:var(--t4)">⌕</span><input type="text" placeholder="Buscar folio, CUSTID…" id="globalSearch" oninput="onSearch()"></div>
+    <button class="btn btn-outline btn-sm" onclick="exportXLS()">⤓ Descargar Excel</button>
+    <button class="btn btn-danger btn-sm" onclick="resetAll()" style="font-size:11px">⟳ Reiniciar</button>
+    <span class="clock" id="clk"></span>
+  </div>
+</nav>
+
+<!-- ════════ TAB 1 — REGISTRO ════════ -->
+<div class="tab active" id="tab-registro">
+  <h2>Registro de Venta</h2>
+  <p class="sub">Completa los datos. Al enviar se crea el seguimiento con timer de 2h.</p>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--accent)"></span> Datos de la Orden</div>
+    <div class="row">
+      <div class="col" style="max-width:180px"><label>Atiende</label>
+        <select id="rAtiende" onchange="togOtroAtiende()">
+          <option value="">Seleccionar…</option><option>Héctor</option><option>Rosa</option><option value="_otro">Otro…</option>
+        </select>
+      </div>
+      <div class="col" id="colOtroAtiende" style="max-width:160px;display:none"><label>Nombre</label><input id="rOtroAtiende" placeholder="Nombre"></div>
+      <div class="col" style="max-width:140px"><label>Folio</label><input id="rFolio" placeholder="Auto"></div>
+      <div class="col"><label>CUSTID</label><input id="rCliente" placeholder="ID del cliente"></div>
+      <div class="col" style="max-width:240px"><label>Plaza</label>
+        <select id="rPlaza" onchange="onPlazaChange()">
+          <option value="">Seleccionar…</option>
+          <option value="CTM">CHETUMAL (CTM) — IVA 8%</option>
+          <option value="CUN">CANCÚN (CUN) — IVA 16%</option>
+          <option value="PLA">PLAYA DEL CARMEN (PLA) — IVA 16%</option>
+          <option value="CAR">CD. DEL CARMEN (CAR) — IVA 16%</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:14px">
+      <label class="new-client-check"><input type="checkbox" id="rNuevo"> ⭐ Cliente Nuevo</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--purple)"></span> Bodega(s) <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--t4);font-size:10px;margin-left:4px">— selecciona una o varias</span></div>
+    <div class="alm-g" id="bodegaCont"><p style="font-size:12px;color:var(--t4)">Selecciona una plaza primero</p></div>
+  </div>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--blue)"></span> Productos <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--t4);font-size:10px;margin-left:4px">— puedes repetir el mismo ID si son varias piezas</span></div>
+    <table class="pt" id="prodTable">
+      <thead><tr><th style="width:130px">ID Producto</th><th style="width:55px">Cant.</th><th>Descripción</th><th style="width:120px">Precio Unit.</th><th style="width:80px">IVA</th><th style="width:110px">Subtotal</th><th style="width:36px"></th></tr></thead>
+      <tbody id="prodBody"></tbody>
+    </table>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
+      <button class="btn btn-outline btn-sm" onclick="addProdRow()">+ Producto</button>
+      <div class="total-box"><div class="l">Total con IVA</div><div class="v" id="totalGen">$0.00</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--warn)"></span> Método de Pago</div>
+    <div class="row">
+      <div class="col" style="max-width:140px"><label>Enganche $</label><input type="number" id="rEngAmt" placeholder="0.00" min="0" step=".01" oninput="recalcPay()"></div>
+      <div class="col" style="max-width:180px"><label>Método Enganche</label>
+        <select id="rEngMet" onchange="recalcPay()"><option value="">Seleccionar…</option><option value="monedero">Monedero</option><option value="tarjeta">Tarjeta</option><option value="efectivo">Efectivo</option></select>
+      </div>
+      <div class="col" style="max-width:140px"><label>Resto $</label><input id="rResto" readonly style="font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--warn)"></div>
+      <div class="col" style="max-width:200px"><label>Método Resto</label>
+        <select id="rResMet" onchange="recalcPay()"><option value="">Seleccionar…</option><option value="tarjeta">💳 Tarjeta</option><option value="monedero">🪙 Monedero</option><option value="credito">📋 Crédito Quality</option><option value="efectivo_casa">💵 Efectivo en Casa</option><option value="tarjeta_casa">💳 Tarjeta en Casa</option></select>
+      </div>
+    </div>
+    <div class="pay-summary" id="paySummary"></div>
+    <div id="cardAlert" class="alert-box alert-warn" style="display:none">⚠️ Tarjeta ≥50% del total — se pedirán datos de tarjeta en Seguimiento.</div>
+    <div id="creditAlert" class="alert-box alert-purple" style="display:none">📋 Resto a Crédito Quality — se generarán letras al entregar.</div>
+    <div id="monederoAlert" class="alert-box" style="display:none;background:var(--s2);border:1px solid var(--border);color:var(--t2)">🪙 Pago con monedero — esta venta <strong>no suma</strong> a las metas de venta.</div>
+  </div>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--success)"></span> Cupón</div>
+    <div class="row" style="align-items:center">
+      <div class="col" style="max-width:200px">
+        <label class="alm-l" style="margin:0"><input type="checkbox" id="rCupon" onchange="togCupon()"> Se aplicó cupón</label>
+      </div>
+      <div class="col" id="colCuponCode" style="display:none;max-width:200px"><label>Código del cupón</label><input type="text" id="rCuponCode" placeholder="Ej: DESC20"></div>
+      <div class="col" id="colCuponDesc" style="display:none"><label>Descripción / Nota</label><input type="text" id="rCuponDesc" placeholder="Ej: 20% descuento, promo verano…"></div>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px;">
+    <button class="btn btn-outline" onclick="resetForm()">Limpiar</button>
+    <button class="btn btn-accent" onclick="enviarVenta()">✓ Agregar Venta</button>
+  </div>
+</div>
+
+<!-- ════════ TAB 2 — SEGUIMIENTO ════════ -->
+<div class="tab" id="tab-crm">
+  <h2>Seguimiento de Ventas</h2>
+  <p class="sub">Timer 2h → al verificar productos cambia a 32h. Todo en el renglón.</p>
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">Completadas</div>
+      <div class="stat-value" style="color:var(--success)" id="stDone">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total sin IVA</div>
+      <div class="stat-value" style="color:var(--accent)" id="stSinIVA">$0</div>
+      <div class="stat-sub">Meta: <span id="goalLabel">$200,000</span> <button class="edit-goal" onclick="editGoal('venta')">✎</button>
+        <div class="progress-bar"><div class="progress-fill accent" id="goalBar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total con IVA</div>
+      <div class="stat-value" style="color:var(--blue)" id="stConIVA">$0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Clientes Nuevos</div>
+      <div class="stat-value" style="color:var(--warn)" id="stNew">0</div>
+      <div class="stat-sub">Meta: <span id="goalNewLabel">7</span> <button class="edit-goal" onclick="editGoal('nuevo')">✎</button>
+        <div class="progress-bar"><div class="progress-fill warn" id="goalNewBar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Activas</div>
+      <div class="stat-value" style="color:var(--text)" id="stActive">0</div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+    <select id="fVend" onchange="renderCRM()" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:inherit;font-size:12px;">
+      <option value="">Todos</option><option>Héctor</option><option>Rosa</option>
+    </select>
+    <select id="fEst" onchange="renderCRM()" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-family:inherit;font-size:12px;">
+      <option value="">Todos</option><option value="esperando">Esperando</option><option value="proceso">Proceso</option><option value="entregado">Entregado</option><option value="cancelado">Cancelado</option>
+    </select>
+  </div>
+  <div id="crmList"></div>
+</div>
+
+<!-- ════════ TAB 3 — LETRAS ════════ -->
+<div class="tab" id="tab-letras">
+  <h2>Seguimiento de Letras</h2>
+  <p class="sub">Letras 1–4 obligatorias, 5–8 opcionales. A tiempo: del 15 al 18 y del 30 al 3.</p>
+  <div id="letrasList"></div>
+</div>
+
+<!-- ════════ TAB 4 — LIBERADOS ════════ -->
+<div class="tab" id="tab-liberados">
+  <h2>Folios de Liberados</h2>
+  <p class="sub">Folios liberados con 15 días para concretar compra. Si compra dentro de plazo, cuenta como cliente nuevo.</p>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--blue)"></span> Nuevo Folio Liberado</div>
+    <div class="row">
+      <div class="col" style="max-width:160px"><label>CUSTID</label><input id="lCustId" placeholder="ID del cliente"></div>
+      <div class="col" style="max-width:180px"><label>Fecha de Liberación</label><input type="date" id="lFechaLib"></div>
+      <div class="col" style="max-width:180px"><label>Folio de Liberación</label><input id="lFolioLib" placeholder="Folio" style="font-family:'JetBrains Mono',monospace;font-weight:600"></div>
+      <div class="col" style="max-width:160px"><label>Teléfono</label><input id="lTelefono" placeholder="10 dígitos"></div>
+      <div class="col" style="max-width:180px"><label>Fecha Límite (auto)</label><input id="lFechaLim" readonly style="color:var(--warn);font-weight:600"></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px">
+      <button class="btn btn-accent btn-sm" onclick="agregarLiberado()">+ Agregar Liberado</button>
+    </div>
+  </div>
+
+  <div id="libList"></div>
+</div>
+
+<!-- ════════ TAB 5 — PRODUCTOS SUBIDOS ════════ -->
+<div class="tab" id="tab-productos">
+  <h2>Productos Subidos</h2>
+  <p class="sub">Registro de productos subidos. Meta: <span id="goalProdLabel">60</span> artículos en sitio. <button class="edit-goal" onclick="editGoal('producto')">✎</button></p>
+
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">En Sitio</div>
+      <div class="stat-value" style="color:var(--success)" id="stProdSitio">0</div>
+      <div class="stat-sub">Meta: <span id="goalProdLabel2">60</span>
+        <div class="progress-bar"><div class="progress-fill accent" id="goalProdBar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Pendientes</div>
+      <div class="stat-value" style="color:var(--warn)" id="stProdPend">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Subidos</div>
+      <div class="stat-value" style="color:var(--text)" id="stProdTotal">0</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-t"><span class="dot" style="background:var(--accent)"></span> Nuevo Producto</div>
+    <div class="row">
+      <div class="col" style="max-width:180px"><label>ID del Producto</label><input id="pProdId" placeholder="SKU / ID" style="font-family:'JetBrains Mono',monospace;font-weight:600"></div>
+      <div class="col"><label>Nombre del Producto</label><input id="pProdNombre" placeholder="Nombre"></div>
+      <div class="col" style="max-width:180px"><label>Fecha de Subida</label><input type="date" id="pProdFecha"></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:14px">
+      <button class="btn btn-accent btn-sm" onclick="agregarProducto()">+ Agregar Producto</button>
+    </div>
+  </div>
+
+  <div class="card" id="prodListCard" style="display:none">
+    <div class="card-t"><span class="dot" style="background:var(--success)"></span> Productos Registrados</div>
+    <table class="pt" id="prodListTable">
+      <thead><tr><th>ID</th><th>Nombre</th><th>Fecha Subida</th><th>En Sitio</th><th style="width:60px"></th></tr></thead>
+      <tbody id="prodListBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══ MODALS ═══ -->
+<div class="modal-overlay" id="pwModal">
+  <div class="modal">
+    <div class="modal-h"><h3>🔒 Contraseña requerida</h3><button class="rm" onclick="closeModal('pwModal')">✕</button></div>
+    <div class="modal-b">
+      <p style="font-size:13px;color:var(--t2);margin-bottom:12px">Para editar datos guardados ingresa la contraseña.</p>
+      <div style="display:flex;flex-direction:column;gap:5px"><label>Contraseña</label><input type="password" id="pwInput" placeholder="****" onkeydown="if(event.key==='Enter')checkPw()"></div>
+      <p id="pwError" style="display:none;color:var(--danger);font-size:12px;margin-top:8px">❌ Contraseña incorrecta</p>
+    </div>
+    <div class="modal-f"><button class="btn btn-outline btn-sm" onclick="closeModal('pwModal')">Cancelar</button><button class="btn btn-accent btn-sm" onclick="checkPw()">Confirmar</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="cancelModal">
+  <div class="modal">
+    <div class="modal-h"><h3>Cancelar Venta</h3><button class="rm" onclick="closeModal('cancelModal')">✕</button></div>
+    <div class="modal-b">
+      <p style="margin-bottom:14px;font-size:13px">Folio: <strong id="cmFolio" style="color:var(--accent)"></strong></p>
+      <div style="display:flex;flex-direction:column;gap:5px"><label>Tipo</label>
+        <select id="cmType"><option value="definitiva">Definitiva</option><option value="reemplazo">Por orden nueva</option></select>
+      </div>
+      <p style="font-size:11px;color:var(--t3);margin-top:8px">Si es por orden nueva, podrás agregar el folio después.</p>
+    </div>
+    <div class="modal-f"><button class="btn btn-outline btn-sm" onclick="closeModal('cancelModal')">Cerrar</button><button class="btn btn-danger btn-sm" onclick="confirmCancel()">Confirmar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="folioModal">
+  <div class="modal">
+    <div class="modal-h"><h3>Folio de Reemplazo</h3><button class="rm" onclick="closeModal('folioModal')">✕</button></div>
+    <div class="modal-b">
+      <p style="margin-bottom:14px;font-size:13px">Cancelada: <strong id="fmFolio" style="color:var(--danger)"></strong></p>
+      <div style="display:flex;flex-direction:column;gap:5px"><label>Folio nuevo</label><input type="text" id="fmNewFolio" placeholder="Ingresa folio"></div>
+    </div>
+    <div class="modal-f"><button class="btn btn-outline btn-sm" onclick="closeModal('folioModal')">Cerrar</button><button class="btn btn-accent btn-sm" onclick="saveFolioR()">Guardar</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="goalModal">
+  <div class="modal">
+    <div class="modal-h"><h3 id="gmTitle">Editar Meta</h3><button class="rm" onclick="closeModal('goalModal')">✕</button></div>
+    <div class="modal-b">
+      <div style="display:flex;flex-direction:column;gap:5px"><label id="gmLabel">Meta</label><input type="number" id="gmValue" min="0" step="1"></div>
+    </div>
+    <div class="modal-f"><button class="btn btn-outline btn-sm" onclick="closeModal('goalModal')">Cerrar</button><button class="btn btn-accent btn-sm" onclick="saveGoal()">Guardar</button></div>
+  </div>
+</div>
+
+
+<!-- Firebase (Compat) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js" defer></script>
+
+<script src="js/crm-ventas.js" defer></script>
+</body>
+</html>
