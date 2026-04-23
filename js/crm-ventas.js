@@ -69,6 +69,8 @@ function persistToFirebase(){
         goalProducto,
       },
       lastUpdate:new Date().toISOString(),
+    }).catch((e)=>{
+      console.warn('Firebase: error al guardar (set)',e?.code||e?.name,e?.message||e);
     });
   }catch(e){
     console.warn('No se pudo guardar en Firebase:',e);
@@ -101,7 +103,7 @@ function applyRemoteState(remote){
 function initFirebase(){
   try{
     if(typeof firebase==='undefined'||!firebase.initializeApp||!firebase.database){
-      console.warn('Firebase SDK no cargado (o bloqueado). Usando solo localStorage.');
+      console.warn('Firebase SDK no cargado (o bloqueado). Usando solo localStorage. Revisa la red, extensiones o el orden de los scripts en index.html.');
       return;
     }
     if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
@@ -133,9 +135,11 @@ function initFirebase(){
     // Si el nodo está vacío en Firebase, sube el estado local actual (primer arranque)
     fbDb.ref(FB_ROOT).get().then((snap)=>{
       if(!snap.exists())persistToFirebase();
-    }).catch(()=>{});
+    }).catch((e)=>{
+      console.warn('Firebase: error al leer nodo inicial (get)',e?.code||e?.name,e?.message||e);
+    });
 
-    console.log('Firebase RTDB conectado en',FB_ROOT);
+    console.log('Firebase RTDB conectado',firebaseConfig.databaseURL,FB_ROOT);
   }catch(e){
     console.warn('Error al inicializar Firebase:',e);
   }

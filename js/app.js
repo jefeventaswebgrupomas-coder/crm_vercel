@@ -529,10 +529,15 @@
 
   function persistOrdersIfAllowed() {
     if (state.skipPersist || !state.fbDb) return;
-    state.fbDb.ref('orders_complete').set({
-      orders: state.orders,
-      lastUpdate: new Date().toISOString(),
-    });
+    state.fbDb
+      .ref('orders_complete')
+      .set({
+        orders: state.orders,
+        lastUpdate: new Date().toISOString(),
+      })
+      .catch((e) => {
+        console.warn('Firebase: error al guardar (orders_complete)', e?.code || e?.name, e?.message || e);
+      });
   }
 
   function toggleOrderOpen(index) {

@@ -1,0 +1,12 @@
+{
+  "rules": {
+    "orderflow": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "orders_complete": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    }
+  }
+}
